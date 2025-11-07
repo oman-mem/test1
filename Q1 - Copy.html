@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>معرفتك طــاقة</title>
+  <style>
+    body {
+      font-family: 'Arial';
+      direction: rtl;
+      text-align: center;
+      background-image: url('BG1.jpg');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+    }
+    h1 { color: #333; }
+ 
+    .number-button {
+      margin: 10px;
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: #969595;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    
+    .question-box {
+      margin-top: 30px;
+      padding: 20px;
+      background-color: #fff;
+      border-radius: 10px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      display: inline-block;
+      text-align: right;
+    }
+	@keyframes fadeInUp {
+  0% {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.question-box {
+  margin-top: 30px;
+  padding: 20px;
+  background: linear-gradient(135deg, #ffffff, #f0f0f0);
+  border-radius: 15px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  display: inline-block;
+  text-align: right;
+  animation: fadeInUp 0.6s ease-out;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.question-box:hover {
+  transform: scale(1.02);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+
+    .option { margin: 10px 0; }
+    .result { font-weight: bold; margin-top: 10px; font-size: 20px; }
+    .correct { color: green; }
+    .wrong { color: red; }
+    .timer { font-size: 18px; margin-top: 10px; color: #d9534f; }
+    #pauseButton {
+      margin-right: 10px;
+      padding: 5px 10px;
+      font-size: 16px;
+      background-color: #ffc107;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+	#timeDisplay {
+  font-family: 'Cairo', 'Tahoma', sans-serif;
+  font-size: 22px;
+  font-weight: bold;
+  color: #007bff;
+  background-color: #e0e0e0; /* لون رمادي فاتح */
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: inline-block;
+}
+
+
+
+  </style>
+</head>
+<body>
+
+  <h1>معرفتك طــاقة</h1>
+ 
+<div id="teamSelector" style="margin: 20px;">
+  <label for="teamDropdown" style="font-size:18px;">اختر الفريق:</label>
+  <select id="teamDropdown" onchange="selectTeam()" style="padding: 8px; font-size:16px; border-radius: 5px;">
+    <option value="">-- اختر --</option>
+    <option value="فريق الشمس">فريق الشمس</option>
+    <option value="فريق الطاقة">فريق الطاقة</option>
+    <option value="فريق الرياح">فريق الرياح</option>
+  </select>
+  <div id="selectedTeam" style="margin-top:10px; font-weight:bold; font-size:18px; color:#007bff;"></div>
+</div>
+  <div id="buttons">
+    <button class="number-button" onclick="showQuestion(1)">1</button>
+    <button class="number-button" onclick="showQuestion(2)">2</button>
+    <button class="number-button" onclick="showQuestion(3)">3</button>
+
+	
+    <button class="number-button" id="resetButton" onclick="resetQuiz()" style="display:none;">🔄 إعادة الاختبار</button>
+  </div>
+
+  <div class="question-box" id="questionBox"></div>
+  <div class="timer" id="timerBox">
+    <span id="timeDisplay">الوقت المتبقي: 40 ثانية</span>
+    <button onclick="togglePause()" id="pauseButton" style="display:none;">⏸️ مساعدة صديق</button>
+  </div>
+  <div class="result" id="resultBox"></div>
+
+  <audio id="correctSound" src="correct.mp3" preload="auto"></audio>
+  <audio id="wrongSound" src="wrong.mp3" preload="auto"></audio>
+
+  <script>
+    const questions = {
+      1: { text: "ما هو متوسط الإنتاج اليومي للنفط الخام والمكثفات في 2024؟", options: ["950 ألف برميل", "843 ألف برميل", "992.6 ألف برميل", "1020 ألف برميل"], correct: 2 },
+      2: { text: "ما نسبة التعمين في قطاع النفط والغاز للعام 2024 ؟", options: ["83 %", "91 %", "95 %", "87 %"], correct: 1 },
+      3: { text: "يعتمد تصنيف الهيدروجين الأخضر على : ", options: ["مصدر إنتاجه ", "لون الغاز نفسه", "طريقة تخزينه","جميع ما ذكر"], correct: 0 },
+
+    };
+
+    
+    let answered = {};
+    let timer;
+    let timeLeft = 40;
+    let isPaused = false;
+	let currentTeam = "";
+let teamScores = {
+  "فريق الشمس": 0,
+  "فريق الطاقة": 0,
+  "فريق الرياح": 0
+};
+
+function selectTeam() {
+  const dropdown = document.getElementById("teamDropdown");
+  currentTeam = dropdown.value;
+  const display = document.getElementById("selectedTeam");
+  if (currentTeam) {
+    display.innerText = `الفريق المختار: ${currentTeam}`;
+  } else {
+    display.innerText = "";
+  }
+}
+
+    function showQuestion(num) {
+      clearInterval(timer);
+      timeLeft = 40;
+      isPaused = false;
+      document.getElementById("timeDisplay").innerText = `الوقت المتبقي: ${timeLeft} ثانية`;
+      document.getElementById("pauseButton").innerText = "⏸️ مساعدة صديق";
+      document.getElementById("pauseButton").style.display = "inline-block";
+	  document.getElementById("questionBox").style.display = "inline-block"
+
+      if (answered[num]) {
+        document.getElementById("resultBox").innerHTML = "✅ لقد أجبت على هذا السؤال مسبقًا.";
+        document.getElementById("resultBox").className = "result correct";
+        return;
+      }
+
+      const q = questions[num];
+      let html = `<h2>${q.text}</h2><form id="quizForm">`;
+      q.options.forEach((opt, i) => {
+        html += `<div class="option"><input type="radio" name="answer" value="${i}" id="opt${i}">
+                 <label for="opt${i}">${opt}</label></div>`;
+      });
+      html += `<button type="button" onclick="checkAnswer(${num})">تحقق من الإجابة</button></form>`;
+      document.getElementById("questionBox").innerHTML = html;
+      document.getElementById("resultBox").innerHTML = "";
+      document.getElementById("resultBox").className = "result";
+
+      timer = setInterval(() => {
+        if (!isPaused) {
+          timeLeft--;
+          document.getElementById("timeDisplay").innerText = `الوقت المتبقي: ${timeLeft} ثانية`;
+          if (timeLeft <= 0) {
+            clearInterval(timer);
+            document.getElementById("timeDisplay").innerText = "⏰ انتهى الوقت!";
+            document.getElementById("pauseButton").style.display = "none";
+            document.getElementById("quizForm").querySelectorAll("input, button").forEach(el => el.disabled = true);
+            document.getElementById("resultBox").innerHTML = "❌ لم يتم الإجابة في الوقت المحدد.";
+            document.getElementById("resultBox").className = "result wrong";
+            answered[num] = true;
+            document.querySelector(`#buttons button:nth-child(${num})`).style.display = "none";
+            if (Object.keys(answered).length === Object.keys(questions).length) {
+              document.getElementById("resetButton").style.display = "inline-block";
+            }
+          }
+        }
+      }, 1000);
+    }
+
+    function togglePause() {
+      isPaused = !isPaused;
+      const btn = document.getElementById("pauseButton");
+      btn.innerText = isPaused ? "▶️ استئناف" : "⏸️ مساعدة صديق";
+    }
+
+    function checkAnswer(num) {
+      const selected = document.querySelector('input[name="answer"]:checked');
+      const resultBox = document.getElementById("resultBox");
+      if (!selected) {
+        resultBox.innerHTML = "يرجى اختيار إجابة أولاً.";
+        resultBox.className = "result";
+        return;
+      }
+
+      const correct = questions[num].correct;
+      if (parseInt(selected.value) === correct) {
+  resultBox.innerHTML = "✅ إجابة صحيحة!";
+  resultBox.className = "result correct";
+  document.getElementById("correctSound").play();
+  answered[num] = true;
+
+  if (currentTeam) {
+    teamScores[currentTeam]++;
+  }
+} else {
+  resultBox.innerHTML = "❌ إجابة خاطئة. حاول مرة أخرى.";
+  resultBox.className = "result wrong";
+  document.getElementById("wrongSound").play();
+  answered[num] = true;
+}
+	document.getElementById("questionBox").style.display = "none";
+      document.querySelector(`#buttons button:nth-child(${num})`).style.display = "none";
+      document.getElementById("pauseButton").style.display = "none";
+
+      if (Object.keys(answered).length === Object.keys(questions).length) {
+        document.getElementById("resetButton").style.display = "inline-block";
+      }
+
+      clearInterval(timer);
+      document.getElementById("timeDisplay").innerText = "";
+	  
+
+
+    }
+
+   
+
+    function resetQuiz() {
+    
+      answered = {};
+      
+      document.getElementById("questionBox").innerHTML = "";
+      document.getElementById("resultBox").innerHTML = "";
+      document.getElementById("timeDisplay").innerText = "";
+      document.getElementById("pauseButton").style.display = "none";
+
+      const buttons = document.querySelectorAll("#buttons button");
+      buttons.forEach((btn, index) => {
+        if (index < Object.keys(questions).length) {
+          btn.style.display = "inline-block";
+        }
+      });
+
+      document.getElementById("resetButton").style.display = "none";
+	  
+	  
+    }
+  </script>
+
+</body>
+</html>
